@@ -251,7 +251,8 @@ input:focus,select:focus{border-color:#789aaa;box-shadow:0 0 0 3px #789aaa22}
             <div><label for="destination">To</label><select id="destination"></select></div>
           </div>
           <div class="section-label">Trip details</div>
-          <label for="date">Travel date</label><select id="date"></select>
+          <label for="date">Travel date</label>
+          <input id="date" type="date" required>
           <div class="fieldrow">
             <div><label for="nights">Nights</label><input id="nights" type="number" min="1" max="7" value="3" required></div>
             <div><label for="travellers">Travellers</label><input id="travellers" type="number" min="1" max="6" value="2" required></div>
@@ -345,7 +346,9 @@ async function start() {
     if (info.note) { $("note").textContent = info.note; $("note").classList.remove("hidden"); }
     if (info.needs_access_code) $("codebox").classList.remove("hidden");
     for (const id of ["origin","destination"]) for (const c of info.cities) $(id).append(new Option(c,c));
-    for (const d of info.dates) $("date").append(new Option(d,d));
+    const dateInput = $("date");
+    dateInput.min = info.dates[0];
+    dateInput.max = info.dates[info.dates.length - 1];
     $("origin").value = info.cities.includes("Delhi") ? "Delhi" : info.cities[0];
     $("destination").value = info.cities.includes("Jaipur") ? "Jaipur" : info.cities[1];
     $("date").value = info.dates[2];
