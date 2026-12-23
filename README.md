@@ -1,43 +1,151 @@
-# YatraMitra travel agent on the web
+# YatraMitra – AI-Powered Travel Planning Assistant
 
-The travel agent from the AI Agents Fundamentals class, behind a small FastAPI service with one web page in front of it. You deploy it yourself on Render.
-**YatraMitra is fictional. All travel data is synthetic (made by `travel_data.py`, seed 2026). Nothing is really booked.**
+YatraMitra is an AI-powered travel planning application designed to help users explore travel options and generate personalized trip plans based on their destination, budget, and preferences.
 
-Follow the step-by-step guide: `student/Lab-Guide_Deploy-Agent-on-Render.pdf` in the course material.
+The project uses Python, FastAPI, and an AI agent workflow to generate travel recommendations and provide an approval-based booking experience through a web interface.
 
-## Run it on your laptop (Python 3.10+)
+## Features
+
+- **AI-Powered Trip Planning:** Generate travel plans based on destination, budget, and user preferences.
+- **Budget Validation:** Check whether the proposed travel plan fits the user's budget.
+- **Agent Workflow:** Coordinate planning tasks through an agent-based architecture.
+- **Approval-Based Booking:** Require user confirmation before creating a booking.
+- **Duplicate Booking Protection:** Prevent duplicate bookings when the same approval is submitted again.
+- **Web Interface:** Simple and responsive interface for interacting with the travel assistant.
+- **Flexible Model Integration:** Supports Groq-powered LLM execution with a scripted fallback mode.
+
+## Tech Stack
+
+| Technology | Purpose |
+|---|---|
+| Python | Backend development |
+| FastAPI | REST API |
+| LangGraph | Agent workflow orchestration |
+| Groq | LLM integration |
+| HTML, CSS, JavaScript | Frontend |
+| Uvicorn | ASGI server |
+| Pytest | Testing |
+| Render | Deployment |
+
+## Project Structure
+
+```text
+yatramitra-travel-agent/
+│
+├── app.py
+├── agent.py
+├── llm.py
+├── tools.py
+├── fw.py
+├── travel_data.py
+├── test_app.py
+├── requirements.txt
+├── .python-version
+├── .gitignore
+│
+└── static/
+    └── index.html
 ```
+
+## Run Locally
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/Sai-juttu-1/yatramitra-travel-agent.git
+cd yatramitra-travel-agent
+```
+
+### 2. Create a virtual environment using uv
+
+```bash
+uv venv
+```
+
+### 3. Activate the environment
+
+**Windows PowerShell:**
+
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+### 4. Install dependencies
+
+```bash
+uv pip install -r requirements.txt
+```
+
+### 5. Start the application
+
+```bash
+uv run uvicorn app:app --reload
+```
+
+Open the application:
+
+```text
+http://127.0.0.1:8000
+```
+
+API documentation:
+
+```text
+http://127.0.0.1:8000/docs
+```
+
+## Environment Variables
+
+To enable real LLM responses, configure these environment variables in your local environment or deployment platform:
+
+| Variable | Description |
+|---|---|
+| `GROQ_API_KEY` | API key for Groq |
+| `GROQ_MODEL` | Groq model supporting tool calling |
+| `ACCESS_CODE` | Optional access code to protect agent usage |
+| `MAX_PLANS_PER_MINUTE` | Maximum planning requests per minute |
+
+Never upload API keys or `.env` files to GitHub.
+
+## Testing
+
+Run the test suite:
+
+```bash
+uv run pytest -q
+```
+
+## Deployment
+
+The application can be deployed as a Python Web Service on [Render](https://render.com/).
+
+**Build Command:**
+
+```bash
 pip install -r requirements.txt
-uvicorn app:app --reload
 ```
-Open http://127.0.0.1:8000
 
-## Deploy it on Render (a Web Service)
-| Setting | Value |
-|---|---|
-| Language | Python 3 |
-| Build Command | `pip install -r requirements.txt` |
-| Start Command | `uvicorn app:app --host 0.0.0.0 --port $PORT` |
-| Health Check Path | `/health` |
+**Start Command:**
 
-## Which model runs the agent
-Settings are environment variables: a `.env` file on your laptop (copy `.env.example`), the **Environment** page on Render.
+```bash
+uvicorn app:app --host 0.0.0.0 --port $PORT
+```
 
-| Variable | Meaning |
-|---|---|
-| `GROQ_API_KEY` | With a key the agent runs on a REAL model through Groq. Without one, the offline scripted stand-in runs (NOT a real LLM), so the app always works. |
-| `GROQ_MODEL` | Which Groq model (it must support tool calling). Default `openai/gpt-oss-120b`. |
-| `ACCESS_CODE` | If set, the page asks for this code before it runs the agent. Set one whenever a real key is in use: every run spends your quota. |
-| `MAX_PLANS_PER_MINUTE` | With a real model: the most plans the whole app makes in a minute. Default 6. |
+## Important Notes
 
-The badge at the top of the page says which model is running. A wrong key does not crash the app: it falls back to the stand-in and says why.
+- This is a demonstration travel-planning application.
+- Travel information is based on synthetic sample data.
+- Booking operations are simulated; no real flights, hotels, or payments are booked.
+- Booking records are stored in memory and are lost when the application restarts.
 
-## Files
-| File | Role |
-|---|---|
-| `app.py` | the API: `/api/plan` runs the agent and checks its answer in code; `/api/book` books only after a person approves |
-| `static/index.html` | the page: one file, no build step, no outside libraries |
-| `fw.py`, `tools.py`, `llm.py`, `agent.py`, `travel_data.py` | the same files as in the class `code` folder (do not edit) |
-| `test_app.py` | tests: `pip install pytest httpx`, then `python -m pytest -q` |
+## Author
 
-Never commit a real `.env`. Bookings are kept in memory and are lost when the app restarts.
+**Sai Kumar Juttu**
+
+AI/ML Engineering | Generative AI | Agentic AI | Python
+
+[GitHub Profile](https://github.com/Sai-juttu-1)
+
+---
+
+*Built as a hands-on project to explore AI agents, backend API development, LLM integration, and deployment.*
