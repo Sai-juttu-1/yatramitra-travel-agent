@@ -17,12 +17,7 @@ from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-import travel_data
-if not travel_data.OUT.exists():                                   # the synthetic travel market, made once at start-up
-    travel_data.OUT.parent.mkdir(exist_ok=True)
-    travel_data.OUT.write_text(__import__("json").dumps(travel_data.build()), encoding="utf-8")
-
-import agent, fw, tools
+import agent, fw, tools, travel_data
 from llm import make_request, parse_request
 
 HERE = pathlib.Path(__file__).resolve().parent

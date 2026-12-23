@@ -1,89 +1,405 @@
-"""Tools for the YatraMitra travel agent, plus a Registry that validates every call and returns errors as data."""
-import difflib, json, pathlib, re
-DATA = pathlib.Path(__file__).resolve().parent / "data" / "travel.json"
-ALIASES = {"bombay": "Mumbai", "bangalore": "Bengaluru", "madras": "Chennai", "calcutta": "Kolkata", "new delhi": "Delhi", "panaji": "Goa", "cochin": "Kochi"}
 
-class World:
-    """The 'outside world': data, bookings made so far, and optional flaky behaviour for testing."""
-    def __init__(self, db=None, flaky=None):
-        self.db = db if db is not None else json.loads(DATA.read_text(encoding="utf-8"))
-        self.bookings = []
-        self.fail_next = dict(flaky or {})        # {"search_flights": 2} -> first 2 calls time out
-        self.log = []                             # every call that reached a tool function
+"""YatraMitra tool layer.
 
-def _city(world, name):
-    if name in world.db["cities"]: return name
-    guess = ALIASES.get(name.strip().lower()) or (difflib.get_close_matches(name, world.db["cities"], 1, 0.6) or [None])[0]
-    hint = f" Did you mean '{guess}'?" if guess else ""
-    raise ValueError(f"unknown city '{name}'.{hint} Valid cities: {', '.join(world.db['cities'])}")
+World provides access to lightweight travel data.
+Registry validates and executes the five agent tools.
+"""
 
-def _date(world, date):
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date): raise ValueError(f"date '{date}' must look like 2026-12-18")
-    if date not in world.db["dates"]: raise ValueError(f"no data for {date}; valid dates are {world.db['dates'][0]} to {world.db['dates'][-1]}")
-    return date
+import threading
 
-def search_flights(w, origin, destination, date):
-    o, d, dt = _city(w, origin), _city(w, destination), _date(w, date)
-    return [{"id": f["id"], "airline": f["airline"], "depart": f["depart"], "price_pp": f["price_pp"], "seats": f["seats"]}
-            for f in w.db["flights"] if (f["origin"], f["destination"], f["date"]) == (o, d, dt) and f["seats"] > 0]
+import travel_data
 
-def search_trains(w, origin, destination, date):
-    o, d, dt = _city(w, origin), _city(w, destination), _date(w, date)
-    return [{"id": t["id"], "name": t["name"], "class": t["class"], "duration_h": t["duration_h"], "price_pp": t["price_pp"], "seats": t["seats"]}
-            for t in w.db["trains"] if (t["origin"], t["destination"], t["date"]) == (o, d, dt) and t["seats"] > 0]
 
-def search_hotels(w, city, max_price_per_night, check_in):
-    c, dt = _city(w, city), _date(w, check_in)
-    rows = [{"id": h["id"], "name": h["name"], "price_per_night": h["price_per_night"], "rating": h["rating"], "review": h["review"]}
-            for h in w.db["hotels"] if h["city"] == c and h["price_per_night"] <= max_price_per_night and dt not in h["full_dates"]]
-    return sorted(rows, key=lambda h: (-h["rating"], h["price_per_night"]))
-
-def get_weather(w, city, date):
-    c, dt = _city(w, city), _date(w, date)
-    row = next(x for x in w.db["weather"] if x["city"] == c and x["date"] == dt)
-    return {"rain_prob_pct": row["rain_prob_pct"], "high_c": row["high_c"]}
-
-def book_hotel(w, hotel_id, check_in, nights, idempotency_key=""):
-    h = next((x for x in w.db["hotels"] if x["id"] == hotel_id), None)
-    if h is None: raise ValueError(f"unknown hotel id '{hotel_id}'")
-    if idempotency_key:
-        for b in w.bookings:
-            if b["key"] == idempotency_key: return {**b["data"], "duplicate_request": True}
-    data = {"booking_id": f"BK{len(w.bookings) + 1:04d}", "hotel": h["name"], "nights": nights, "total_rs": h["price_per_night"] * nights}
-    w.bookings.append({"key": idempotency_key, "data": data})
-    return data
+# --------------------------------------------------
+# 1. TOOL DEFINITIONS
+# --------------------------------------------------
 
 SPECS = {
-    "get_weather": dict(fn=get_weather, params={"city": "str", "date": "str"}, side_effect=False, doc="Rain chance (percent) and high temperature for a city on a date (YYYY-MM-DD)."),
-    "search_flights": dict(fn=search_flights, params={"origin": "str", "destination": "str", "date": "str"}, side_effect=False, doc="Available flights with price per person in rupees. An empty list means none available."),
-    "search_trains": dict(fn=search_trains, params={"origin": "str", "destination": "str", "date": "str"}, side_effect=False, doc="Available trains (3A class) with price per person in rupees. An empty list means none."),
-    "search_hotels": dict(fn=search_hotels, params={"city": "str", "max_price_per_night": "int", "check_in": "str"}, side_effect=False, doc="Hotels at or under a price per night in rupees, best rated first."),
-    "book_hotel": dict(fn=book_hotel, params={"hotel_id": "str", "check_in": "str", "nights": "int", "idempotency_key": "str?"}, side_effect=True, doc="BOOKS a hotel and charges money. Needs human confirmation."),
+    "search_flights": {
+        "doc": "Search available flights for a route and date.",
+        "params": {
+            "origin": "str",
+            "destination": "str",
+            "date": "str",
+        },
+    },
+    "search_trains": {
+        "doc": "Search available trains for a route and date.",
+        "params": {
+            "origin": "str",
+            "destination": "str",
+            "date": "str",
+        },
+    },
+    "search_hotels": {
+        "doc": "Search hotels in a city within a nightly price limit.",
+        "params": {
+            "city": "str",
+            "max_price_per_night": "int",
+            "check_in": "str",
+        },
+    },
+    "get_weather": {
+        "doc": "Get weather information for a city and date.",
+        "params": {
+            "city": "str",
+            "date": "str",
+        },
+    },
+    "book_hotel": {
+        "doc": "Book a hotel after human confirmation.",
+        "params": {
+            "hotel_id": "str",
+            "check_in": "str",
+            "nights": "int",
+            "idempotency_key": "str?",
+        },
+    },
 }
-PY = {"str": str, "int": int}
+
+
+# --------------------------------------------------
+# 2. WORLD
+# --------------------------------------------------
+
+class World:
+
+    def __init__(self, db=None):
+        # db is retained for compatibility with older exercises.
+        self.db = db
+        self.bookings = []
+        self.fail_next = {}
+        self.log = []
+        self.lock = threading.Lock()
+
+    @property
+    def _cities(self):
+        return travel_data.CITIES
+
+    @property
+    def _dates(self):
+        return travel_data.DATES
+
+    def _city(self, city):
+        if not isinstance(city, str):
+            raise ValueError("City must be a string.")
+
+        city = city.strip()
+
+        if city in self._cities:
+            return city
+
+        aliases = {
+            "Bangalore": "Bengaluru",
+            "Bombay": "Mumbai",
+            "Cochin": "Kochi",
+            "Vizag": "Visakhapatnam",
+        }
+
+        fixed = aliases.get(city)
+
+        if fixed and fixed in self._cities:
+            return fixed
+
+        raise ValueError(
+            f"unknown city '{city}'. "
+            "Please use a supported city name."
+        )
+
+    def _date(self, date):
+        if not isinstance(date, str):
+            raise ValueError("Date must be YYYY-MM-DD.")
+
+        if date not in self._dates:
+            raise ValueError(
+                f"Date '{date}' is outside the supported travel dates."
+            )
+
+        return date
+
+    # --------------------------------------------------
+    # FLIGHTS
+    # --------------------------------------------------
+
+    def search_flights(self, origin, destination, date):
+
+        origin = self._city(origin)
+        destination = self._city(destination)
+        date = self._date(date)
+
+        if origin == destination:
+            raise ValueError("Origin and destination must be different.")
+
+        rows = travel_data.flights_for_route(
+            origin, destination, date
+        )
+
+        return [
+            row for row in rows
+            if row.get("seats", 0) > 0
+        ]
+
+    # --------------------------------------------------
+    # TRAINS
+    # --------------------------------------------------
+
+    def search_trains(self, origin, destination, date):
+
+        origin = self._city(origin)
+        destination = self._city(destination)
+        date = self._date(date)
+
+        if origin == destination:
+            raise ValueError("Origin and destination must be different.")
+
+        rows = travel_data.trains_for_route(
+            origin, destination, date
+        )
+
+        return [
+            row for row in rows
+            if row.get("seats", 0) > 0
+        ]
+
+    # --------------------------------------------------
+    # HOTELS
+    # --------------------------------------------------
+
+    def search_hotels(
+        self,
+        city,
+        max_price_per_night,
+        check_in
+    ):
+
+        city = self._city(city)
+        check_in = self._date(check_in)
+
+        if (
+            isinstance(max_price_per_night, bool)
+            or not isinstance(max_price_per_night, int)
+            or max_price_per_night < 0
+        ):
+            raise ValueError("Hotel price limit must be a non-negative integer.")
+
+        return travel_data.hotels_for_city(
+            city,
+            max_price_per_night,
+            check_in
+        )
+
+    # --------------------------------------------------
+    # WEATHER
+    # --------------------------------------------------
+
+    def get_weather(self, city, date):
+
+        city = self._city(city)
+        date = self._date(date)
+
+        return travel_data.weather_for_city(city, date)
+
+    # --------------------------------------------------
+    # HOTEL BOOKING
+    # --------------------------------------------------
+
+    
+    def book_hotel(
+        self,
+        hotel_id,
+        check_in,
+        nights,
+        idempotency_key=None
+    ):
+        check_in = self._date(check_in)
+
+        if not isinstance(hotel_id, str) or not hotel_id.strip():
+            raise ValueError("A valid hotel ID is required.")
+
+        if (
+            isinstance(nights, bool)
+            or not isinstance(nights, int)
+            or nights < 1
+        ):
+            raise ValueError("Nights must be a positive integer.")
+
+        hotel_rows = travel_data.hotels_for_city_by_id(hotel_id)
+
+        if not hotel_rows:
+            raise ValueError(f"Hotel '{hotel_id}' was not found.")
+
+        hotel = hotel_rows[0]
+
+        available = travel_data.hotels_for_city(
+            hotel["city"], 100000, check_in
+        )
+
+        if not any(row["id"] == hotel_id for row in available):
+            raise ValueError("This hotel is not available on that date.")
+
+        with self.lock:
+            if idempotency_key:
+                for existing in self.bookings:
+                    if existing["idempotency_key"] == idempotency_key:
+                        duplicate = existing.copy()
+                        duplicate["duplicate_request"] = True
+                        return duplicate
+
+            total = hotel["price_per_night"] * nights
+
+            booking = {
+                "booking_id": f"BK-{len(self.bookings) + 1:05d}",
+                "hotel_id": hotel_id,
+                "hotel": hotel["name"],
+                "hotel_name": hotel["name"],
+                "city": hotel["city"],
+                "check_in": check_in,
+                "nights": nights,
+                "price_per_night": hotel["price_per_night"],
+                "total_rs": total,
+                "total": total,
+                "status": "confirmed",
+                "idempotency_key": idempotency_key,
+                "duplicate_request": False,
+            }
+
+            self.bookings.append(booking)
+            return booking
+
+
+
+# --------------------------------------------------
+# 3. REGISTRY
+# --------------------------------------------------
 
 class Registry:
-    def __init__(self, world, specs=None):
-        self.w, self.specs = world, specs or SPECS
-    def describe(self):
-        return [{"name": n, "description": s["doc"], "params": s["params"], "side_effect": s["side_effect"]} for n, s in self.specs.items()]
+
+    def __init__(self, world):
+
+        self.world = world
+
+        self.methods = {
+            "search_flights": world.search_flights,
+            "search_trains": world.search_trains,
+            "search_hotels": world.search_hotels,
+            "get_weather": world.get_weather,
+            "book_hotel": world.book_hotel,
+        }
+
     def call(self, name, args, confirm=None):
-        """Always returns {'ok': bool, 'result'|'error': ...}. Never raises: the model must SEE its mistakes."""
-        if name not in self.specs: return {"ok": False, "error": f"unknown tool '{name}'. Available tools: {', '.join(self.specs)}"}
-        s = self.specs[name]
-        if not isinstance(args, dict): return {"ok": False, "error": "arguments must be a JSON object"}
-        req = {k for k, t in s["params"].items() if not t.endswith("?")}
-        miss, extra = sorted(req - set(args)), sorted(set(args) - set(s["params"]))
-        if miss or extra: return {"ok": False, "error": f"bad arguments for {name}: missing {miss}, unexpected {extra}"}
-        for k, v in args.items():
-            t = PY[s["params"][k].rstrip("?")]
-            if not isinstance(v, t) or isinstance(v, bool): return {"ok": False, "error": f"argument '{k}' must be {t.__name__}, got {type(v).__name__} {v!r}"}
-        if s["side_effect"] and not (confirm and confirm(name, args)):
-            return {"ok": False, "error": f"NEEDS_CONFIRMATION: {name} changes the real world; a human must approve this call"}
-        if self.w.fail_next.get(name, 0) > 0:
-            self.w.fail_next[name] -= 1
-            return {"ok": False, "error": f"TIMEOUT: {name} did not respond; a retry may succeed"}
-        self.w.log.append((name, dict(args)))
-        try: return {"ok": True, "result": s["fn"](self.w, **args)}
-        except ValueError as e: return {"ok": False, "error": str(e)}
-        except Exception as e: return {"ok": False, "error": f"{type(e).__name__}: {e} (tool bug, not your mistake)"}
+
+        if name not in SPECS:
+            return {
+                "ok": False,
+                "error": f"Unknown tool: {name}",
+            }
+
+        if not isinstance(args, dict):
+            return {
+                "ok": False,
+                "error": "Tool arguments must be a dictionary.",
+            }
+
+        spec = SPECS[name]
+        params = spec["params"]
+
+        required = [
+            key for key, value in params.items()
+            if not value.endswith("?")
+        ]
+
+        missing = [key for key in required if key not in args]
+
+        if missing:
+            return {
+                "ok": False,
+                "error": f"Missing arguments: {', '.join(missing)}",
+            }
+
+        unknown = [key for key in args if key not in params]
+
+        if unknown:
+            return {
+                "ok": False,
+                "error": f"Unknown arguments: {', '.join(unknown)}",
+            }
+
+        # Validate basic argument types.
+        for key, kind in params.items():
+
+            if key not in args:
+                continue
+
+            value = args[key]
+
+            if kind.startswith("str") and not isinstance(value, str):
+                return {
+                    "ok": False,
+                    "error": f"{key} must be a string.",
+                }
+
+            if kind == "int" and (
+                isinstance(value, bool)
+                or not isinstance(value, int)
+            ):
+                return {
+                    "ok": False,
+                    "error": f"{key} must be an integer.",
+                }
+
+        # Booking requires human confirmation.
+        if name == "book_hotel":
+
+            if confirm is None:
+                return {
+                    "ok": False,
+                    "error": "Human confirmation is required before booking.",
+                }
+
+            try:
+                approved = confirm(name, args)
+            except Exception as exc:
+                return {
+                    "ok": False,
+                    "error": f"Confirmation failed: {exc}",
+                }
+
+            if not approved:
+                return {
+                    "ok": False,
+                    "error": "Booking was not approved by the user.",
+                }
+
+        try:
+
+            if self.world.fail_next.get(name):
+                self.world.fail_next[name] = False
+                raise RuntimeError("Injected tool failure.")
+
+            method = self.methods[name]
+            result = method(**args)
+
+            self.world.log.append({
+                "tool": name,
+                "args": args.copy(),
+                "ok": True,
+            })
+
+            return {
+                "ok": True,
+                "result": result,
+            }
+
+        except Exception as exc:
+
+            self.world.log.append({
+                "tool": name,
+                "args": args.copy(),
+                "ok": False,
+                "error": str(exc),
+            })
+
+            return {
+                "ok": False,
+                "error": str(exc),
+            }

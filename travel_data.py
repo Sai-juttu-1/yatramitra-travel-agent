@@ -1,29 +1,33 @@
 
-"""Generates data/travel.json: a fictional Indian travel market (YatraMitra).
-All data is synthetic. Random seed: 2026.
+"""
+YatraMitra lightweight synthetic travel data generator.
 
-Run:
-    uv run python travel_data.py
+All travel data is fictional.
+No large JSON database is generated or loaded.
+
+Supports:
+- 30 Indian cities
+- 365 dynamic travel dates
+- On-demand flights
+- On-demand trains
+- On-demand hotels
+- On-demand weather
 """
 
-import json
+import hashlib
 import math
-import pathlib
 import random
+
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 
-HERE = pathlib.Path(__file__).resolve().parent
-OUT = HERE / "data" / "travel.json"
-
-
 # --------------------------------------------------
-# 1. INDIAN CITIES AND THEIR COORDINATES
+# 1. CITIES AND COORDINATES
 # --------------------------------------------------
 
 CITIES = {
-    # Existing major cities
+    # Major cities
     "Delhi": (28.61, 77.21),
     "Mumbai": (19.08, 72.88),
     "Bengaluru": (12.97, 77.59),
@@ -35,13 +39,13 @@ CITIES = {
     "Kochi": (9.93, 76.27),
     "Jaipur": (26.91, 75.79),
 
-    # Telangana cities
+    # Telangana
     "Warangal": (17.97, 79.59),
     "Karimnagar": (18.44, 79.13),
     "Nizamabad": (18.67, 78.10),
     "Khammam": (17.25, 80.15),
 
-    # Andhra Pradesh cities
+    # Andhra Pradesh
     "Vijayawada": (16.51, 80.65),
     "Visakhapatnam": (17.69, 83.22),
     "Tirupati": (13.63, 79.42),
@@ -51,7 +55,7 @@ CITIES = {
     "Nellore": (14.44, 79.99),
     "Amaravati": (16.57, 80.36),
 
-    # Other popular Indian destinations
+    # Other destinations
     "Ahmedabad": (23.02, 72.57),
     "Agra": (27.18, 78.01),
     "Varanasi": (25.32, 82.97),
@@ -67,9 +71,10 @@ CITIES = {
 # 2. DYNAMIC TRAVEL DATES
 # --------------------------------------------------
 
-today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+today = datetime.now(
+    ZoneInfo("Asia/Kolkata")
+).date()
 
-# Today plus the next 364 days
 DATES = [
     (today + timedelta(days=i)).isoformat()
     for i in range(365)
@@ -77,7 +82,7 @@ DATES = [
 
 
 # --------------------------------------------------
-# 3. SYNTHETIC MARKET CONFIGURATION
+# 3. CONFIGURATION
 # --------------------------------------------------
 
 RAINY = {
@@ -122,334 +127,481 @@ REVIEWS = [
 
 
 # --------------------------------------------------
-# 4. DISTANCE CALCULATION
+# 4. DETERMINISTIC RANDOM GENERATOR
 # --------------------------------------------------
 
-def km(a, b):
-    """Calculate distance between two cities using Haversine formula."""
+def _rng(*parts):
+    """
+    Create a repeatable random generator.
 
-    (la1, lo1), (la2, lo2) = CITIES[a], CITIES[b]
+    The same inputs always produce the same results.
+    This allows records to be generated on demand
+    without storing the complete database.
+    """
 
-    p1 = math.radians(la1)
-    p2 = math.radians(la2)
+    value = "|".join(str(part) for part in parts)
+
+    digest = hashlib.sha256(
+        value.encode("utf-8")
+    ).hexdigest()
+
+    seed = int(digest[:16], 16)
+
+    return random.Random(seed)
+
+
+# --------------------------------------------------
+# 5. DISTANCE CALCULATION
+# --------------------------------------------------
+
+def km(origin, destination):
+    """Calculate distance using the Haversine formula."""
+
+    (lat1, lon1) = CITIES[origin]
+    (lat2, lon2) = CITIES[destination]
+
+    p1 = math.radians(lat1)
+    p2 = math.radians(lat2)
 
     h = (
         math.sin((p2 - p1) / 2) ** 2
         + math.cos(p1)
         * math.cos(p2)
-        * math.sin(math.radians(lo2 - lo1) / 2) ** 2
+        * math.sin(math.radians(lon2 - lon1) / 2) ** 2
     )
 
     return 2 * 6371 * math.asin(math.sqrt(h))
 
 
 # --------------------------------------------------
-# 5. GENERATE SYNTHETIC TRAVEL DATA
+# 6. DATE VALIDATION
 # --------------------------------------------------
 
-def build():
+def _validate_date(date):
+    if date not in DATES:
+        raise ValueError(
+            f"No synthetic data available for {date}. "
+            f"Valid dates: {DATES[0]} to {DATES[-1]}"
+        )
 
-    r = random.Random(2026)
+
+# --------------------------------------------------
+# 7. FLIGHT GENERATION
+# --------------------------------------------------
+
+def flights_for_route(origin, destination, date):
+    """
+    Generate flights only for the requested route and date.
+
+    Two fictional airlines are generated per route.
+    """
+
+    if origin not in CITIES:
+        raise ValueError(f"Unknown origin city: {origin}")
+
+    if destination not in CITIES:
+        raise ValueError(f"Unknown destination city: {destination}")
+
+    if origin == destination:
+        return []
+
+    _validate_date(date)
+
+    distance = km(origin, destination)
+
+    rng = _rng("flight", origin, destination, date)
 
     flights = []
-    trains = []
-    hotels = []
-    weather = []
 
-    # ----------------------------------------------
-    # Generate flights and trains
-    # ----------------------------------------------
+    for airline in ["Nilgiri Air", "Ganga Jet"]:
 
-    for origin in CITIES:
+        price = int(
+            round(
+                (
+                    2200
+                    + 3.1 * distance * rng.uniform(0.85, 1.3)
+                ) / 50
+            ) * 50
+        )
 
-        for destination in CITIES:
+        seats = (
+            0
+            if rng.random() < 0.12
+            else rng.randint(2, 30)
+        )
 
-            if origin == destination:
-                continue
+        flights.append({
+            "id": _flight_id(origin, destination, date, airline),
+            "airline": airline,
+            "origin": origin,
+            "destination": destination,
+            "date": date,
+            "depart": f"{rng.choice([6, 9, 13, 18, 21]):02d}:00",
+            "price_pp": price,
+            "seats": seats,
+        })
 
-            distance = km(origin, destination)
+    # Preserve the original planted demo conditions.
 
-            for date in DATES:
-
-                # Generate two fictional airlines
-                for airline in ["Nilgiri Air", "Ganga Jet"]:
-
-                    price = int(
-                        round(
-                            (
-                                2200
-                                + 3.1 * distance * r.uniform(0.85, 1.3)
-                            ) / 50
-                        ) * 50
-                    )
-
-                    seats = (
-                        0
-                        if r.random() < 0.12
-                        else r.randint(2, 30)
-                    )
-
-                    flights.append({
-                        "id": f"F{len(flights):05d}",
-                        "airline": airline,
-                        "origin": origin,
-                        "destination": destination,
-                        "date": date,
-                        "depart": f"{r.choice([6, 9, 13, 18, 21]):02d}:00",
-                        "price_pp": price,
-                        "seats": seats,
-                    })
-
-                # Generate trains for routes below 1800 km
-                if distance < 1800:
-
-                    price = int(
-                        round(
-                            (
-                                250
-                                + 0.9 * distance * r.uniform(0.9, 1.15)
-                            ) / 10
-                        ) * 10
-                    )
-
-                    trains.append({
-                        "id": f"T{len(trains):05d}",
-                        "name": f"{origin}-{destination} Express",
-                        "origin": origin,
-                        "destination": destination,
-                        "date": date,
-                        "class": "3A",
-                        "duration_h": round(
-                            distance * 1.25 / 55, 1
-                        ),
-                        "price_pp": price,
-                        "seats": (
-                            0
-                            if r.random() < 0.15
-                            else r.randint(2, 40)
-                        ),
-                    })
-
-    # ----------------------------------------------
-    # Generate hotels and weather
-    # ----------------------------------------------
-
-    for city in CITIES:
-
-        # Six fictional hotels per city
-        for i in range(6):
-
-            q = r.uniform(0, 1)
-
-            hotels.append({
-                "id": f"H-{city[:3].upper()}-{i}",
-                "city": city,
-                "name": f"{r.choice(ADJ)} {r.choice(NOUN)}",
-                "price_per_night": int(
-                    round(
-                        (1200 + 7800 * q ** 1.4) / 50
-                    ) * 50
-                ),
-                "rating": round(
-                    min(
-                        4.9,
-                        3.2 + 1.5 * q + r.uniform(-0.2, 0.2)
-                    ),
-                    1,
-                ),
-                "review": r.choice(REVIEWS),
-                "full_dates": r.sample(
-                    DATES,
-                    r.randint(0, 2),
-                ),
-            })
-
-        # Daily synthetic weather
-        for date in DATES:
-
-            weather.append({
-                "city": city,
-                "date": date,
-                "rain_prob_pct": min(
-                    95,
-                    int(
-                        r.uniform(0, 40)
-                        + RAINY.get(city, 5)
-                    ),
-                ),
-                "high_c": int(
-                    r.uniform(22, 30)
-                    if city not in ("Delhi", "Jaipur", "Agra", "Amritsar")
-                    else r.uniform(18, 24)
-                ),
-            })
-
-    # ----------------------------------------------
-    # Create the database dictionary
-    # ----------------------------------------------
-
-    db = {
-        "cities": sorted(CITIES),
-        "dates": DATES,
-        "flights": flights,
-        "trains": trains,
-        "hotels": hotels,
-        "weather": weather,
-    }
-
-    # ----------------------------------------------
-    # 6. PLANTED DEMO CONDITIONS
-    # ----------------------------------------------
-
-    # These dates move forward automatically.
     demo_date = DATES[2]
     sold_out_date = DATES[3]
     price_demo_date = DATES[4]
 
-    # Flight demo conditions
-    for flight in flights:
+    if (
+        origin == "Pune"
+        and destination == "Goa"
+        and date == demo_date
+    ):
+        flights[0]["seats"] = 12
 
-        if (
-            flight["origin"] == "Bengaluru"
-            and flight["destination"] == "Kochi"
-            and flight["date"] == sold_out_date
-        ):
+    if (
+        origin == "Bengaluru"
+        and destination == "Kochi"
+        and date == sold_out_date
+    ):
+        for flight in flights:
             flight["seats"] = 0
 
-        if (
-            flight["origin"] == "Pune"
-            and flight["destination"] == "Goa"
-            and flight["date"] == demo_date
-            and flight["airline"] == "Nilgiri Air"
-        ):
-            flight["seats"] = 12
+    if (
+        origin == "Mumbai"
+        and destination == "Delhi"
+        and date == price_demo_date
+    ):
+        flights[0]["price_pp"] = 5900
+        flights[1]["price_pp"] = 6400
 
-        if (
-            flight["origin"] == "Mumbai"
-            and flight["destination"] == "Delhi"
-            and flight["date"] == price_demo_date
-        ):
-            flight["price_pp"] = (
-                5900
-                if flight["airline"] == "Nilgiri Air"
-                else 6400
-            )
+        for flight in flights:
             flight["seats"] = 9
 
-    # Train demo conditions
-    for train in trains:
+    return flights
 
+
+def _flight_id(origin, destination, date, airline):
+    """Stable ID for an on-demand flight."""
+
+    raw = f"{origin}|{destination}|{date}|{airline}"
+
+    digest = hashlib.sha256(
+        raw.encode("utf-8")
+    ).hexdigest()[:10].upper()
+
+    return f"F-{digest}"
+
+
+# --------------------------------------------------
+# 8. TRAIN GENERATION
+# --------------------------------------------------
+
+def trains_for_route(origin, destination, date):
+    """
+    Generate trains only for the requested route and date.
+    """
+
+    if origin not in CITIES:
+        raise ValueError(f"Unknown origin city: {origin}")
+
+    if destination not in CITIES:
+        raise ValueError(f"Unknown destination city: {destination}")
+
+    if origin == destination:
+        return []
+
+    _validate_date(date)
+
+    distance = km(origin, destination)
+
+    # Original project rule: trains below 1800 km only.
+    if distance >= 1800:
+        return []
+
+    rng = _rng("train", origin, destination, date)
+
+    price = int(
+        round(
+            (
+                250
+                + 0.9 * distance * rng.uniform(0.9, 1.15)
+            ) / 10
+        ) * 10
+    )
+
+    train = {
+        "id": _train_id(origin, destination, date),
+        "name": f"{origin}-{destination} Express",
+        "origin": origin,
+        "destination": destination,
+        "date": date,
+        "class": "3A",
+        "duration_h": round(distance * 1.25 / 55, 1),
+        "price_pp": price,
+        "seats": (
+            0
+            if rng.random() < 0.15
+            else rng.randint(2, 40)
+        ),
+    }
+
+    # Preserve the original planted demo conditions.
+
+    sold_out_date = DATES[3]
+    price_demo_date = DATES[4]
+
+    if (
+        origin == "Bengaluru"
+        and destination == "Kochi"
+        and date == sold_out_date
+    ):
+        train["seats"] = 20
+
+    if (
+        origin == "Mumbai"
+        and destination == "Delhi"
+        and date == price_demo_date
+    ):
+        train["seats"] = 20
+        train["price_pp"] = 1750
+
+    return [train]
+
+
+def _train_id(origin, destination, date):
+    """Stable ID for an on-demand train."""
+
+    raw = f"{origin}|{destination}|{date}"
+
+    digest = hashlib.sha256(
+        raw.encode("utf-8")
+    ).hexdigest()[:10].upper()
+
+    return f"T-{digest}"
+
+
+# --------------------------------------------------
+# 9. HOTEL GENERATION
+# --------------------------------------------------
+
+def _generate_hotels(city):
+    """
+    Generate six stable fictional hotels for one city.
+    """
+
+    if city not in CITIES:
+        raise ValueError(f"Unknown city: {city}")
+
+    rng = _rng("hotels", city)
+
+    hotels = []
+
+    for i in range(6):
+
+        q = rng.uniform(0, 1)
+
+        hotel = {
+            "id": f"H-{city[:3].upper()}-{i}",
+            "city": city,
+            "name": f"{rng.choice(ADJ)} {rng.choice(NOUN)}",
+            "price_per_night": int(
+                round(
+                    (1200 + 7800 * q ** 1.4) / 50
+                ) * 50
+            ),
+            "rating": round(
+                min(
+                    4.9,
+                    3.2 + 1.5 * q + rng.uniform(-0.2, 0.2),
+                ),
+                1,
+            ),
+            "review": rng.choice(REVIEWS),
+            "full_dates": rng.sample(
+                DATES,
+                rng.randint(0, 2),
+            ),
+        }
+
+        hotels.append(hotel)
+
+    # Preserve original hotel demo conditions.
+
+    if city == "Delhi":
+        hotels[0].update(
+            price_per_night=7500,
+            rating=4.9,
+            full_dates=[],
+        )
+
+        hotels[1].update(
+            price_per_night=2400,
+            rating=4.0,
+            full_dates=[],
+        )
+
+        hotels[2].update(
+            price_per_night=1800,
+            rating=3.6,
+            full_dates=[],
+        )
+
+    if city in ("Goa", "Kochi"):
+        hotels[0]["full_dates"] = []
+        hotels[1]["full_dates"] = []
+
+    return hotels
+
+
+def hotels_for_city(city, max_price_per_night, check_in):
+    """
+    Return hotels for one city, within the given price,
+    and available on the requested check-in date.
+    """
+
+    _validate_date(check_in)
+
+    hotels = _generate_hotels(city)
+
+    return [
+        hotel
+        for hotel in hotels
         if (
-            train["origin"] == "Bengaluru"
-            and train["destination"] == "Kochi"
-            and train["date"] == sold_out_date
-        ):
-            train["seats"] = 20
-
-        if (
-            train["origin"] == "Mumbai"
-            and train["destination"] == "Delhi"
-            and train["date"] == price_demo_date
-        ):
-            train["seats"] = 20
-            train["price_pp"] = 1750
-
-    # Hotel demo conditions
-    for hotel in hotels:
-
-        if hotel["id"] == "H-DEL-0":
-            hotel.update(
-                price_per_night=7500,
-                rating=4.9,
-                full_dates=[],
-            )
-
-        if hotel["id"] == "H-DEL-1":
-            hotel.update(
-                price_per_night=2400,
-                rating=4.0,
-                full_dates=[],
-            )
-
-        if hotel["id"] == "H-DEL-2":
-            hotel.update(
-                price_per_night=1800,
-                rating=3.6,
-                full_dates=[],
-            )
-
-        if hotel["id"] in (
-            "H-GOA-0",
-            "H-GOA-1",
-            "H-KOC-0",
-            "H-KOC-1",
-        ):
-            hotel["full_dates"] = []
-
-    # ----------------------------------------------
-    # 7. VALIDATE DEMO CONDITIONS
-    # ----------------------------------------------
-
-    available_demo_flights = [
-        flight
-        for flight in flights
-        if (
-            flight["origin"] == "Pune"
-            and flight["destination"] == "Goa"
-            and flight["date"] == demo_date
-            and flight["seats"] > 0
+            hotel["price_per_night"] <= max_price_per_night
+            and check_in not in hotel["full_dates"]
         )
     ]
 
-    assert available_demo_flights, (
-        "Expected an available Pune-Goa demo flight."
+
+def hotels_for_city_by_id(hotel_id):
+    """
+    Find a hotel by its stable ID.
+
+    Used by the booking tool.
+    Only six hotels are generated per city.
+    """
+
+    for city in CITIES:
+        hotels = _generate_hotels(city)
+
+        for hotel in hotels:
+            if hotel["id"] == hotel_id:
+                return [hotel]
+
+    return []
+
+
+# --------------------------------------------------
+# 10. WEATHER GENERATION
+# --------------------------------------------------
+
+def weather_for_city(city, date):
+    """
+    Generate weather for one city and one date.
+    """
+
+    if city not in CITIES:
+        raise ValueError(f"Unknown city: {city}")
+
+    _validate_date(date)
+
+    rng = _rng("weather", city, date)
+
+    rain = min(
+        95,
+        int(
+            rng.uniform(0, 40)
+            + RAINY.get(city, 5)
+        ),
     )
 
-    assert not any(
-        flight["seats"] > 0
-        for flight in flights
-        if (
-            flight["origin"] == "Bengaluru"
-            and flight["destination"] == "Kochi"
-            and flight["date"] == sold_out_date
-        )
-    ), "Expected Bengaluru-Kochi flights to be sold out."
+    if city not in ("Delhi", "Jaipur", "Agra", "Amritsar"):
+        high = int(rng.uniform(22, 30))
+    else:
+        high = int(rng.uniform(18, 24))
 
-    return db
+    return {
+        "city": city,
+        "date": date,
+        "rain_prob_pct": rain,
+        "high_c": high,
+    }
 
 
 # --------------------------------------------------
-# 8. SAVE GENERATED DATA
+# 11. QUICK VALIDATION
 # --------------------------------------------------
+
+def validate():
+    """Check the basic generated travel data."""
+
+    print("=== YatraMitra lightweight data validation ===")
+
+    print(f"Cities: {len(CITIES)}")
+    print(f"Travel dates: {len(DATES)}")
+    print(f"First date: {DATES[0]}")
+    print(f"Last date: {DATES[-1]}")
+
+    demo_date = DATES[2]
+    sold_out_date = DATES[3]
+    price_demo_date = DATES[4]
+
+    # Flight demo
+    demo_flights = flights_for_route(
+        "Pune", "Goa", demo_date
+    )
+
+    assert any(
+        f["seats"] > 0
+        for f in demo_flights
+    )
+
+    # Sold-out flight demo
+    sold_out = flights_for_route(
+        "Bengaluru", "Kochi", sold_out_date
+    )
+
+    assert all(
+        f["seats"] == 0
+        for f in sold_out
+    )
+
+    # Train demo
+    demo_trains = trains_for_route(
+        "Bengaluru", "Kochi", sold_out_date
+    )
+
+    assert any(
+        t["seats"] > 0
+        for t in demo_trains
+    )
+
+    # Price demo
+    price_flights = flights_for_route(
+        "Mumbai", "Delhi", price_demo_date
+    )
+
+    assert [
+        f["price_pp"] for f in price_flights
+    ] == [5900, 6400]
+
+    # Hotel demo
+    delhi_hotels = _generate_hotels("Delhi")
+
+    assert delhi_hotels[0]["price_per_night"] == 7500
+
+    # Weather demo
+    weather = weather_for_city(
+        "Hyderabad", demo_date
+    )
+
+    assert "rain_prob_pct" in weather
+
+    print("Flight demo: PASS")
+    print("Sold-out flight demo: PASS")
+    print("Train demo: PASS")
+    print("Price demo: PASS")
+    print("Hotel demo: PASS")
+    print("Weather demo: PASS")
+
+    print("All lightweight data checks passed.")
+
 
 if __name__ == "__main__":
-
-    db = build()
-
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-
-    OUT.write_text(
-        json.dumps(db),
-        encoding="utf-8",
-    )
-
-    total_sold_out = sum(
-        flight["seats"] == 0
-        for flight in db["flights"]
-    )
-
-    print("=== Synthetic YatraMitra market written ===")
-    print(f"Cities: {len(db['cities'])}")
-    print(f"Travel dates: {len(db['dates'])}")
-    print(f"First date: {db['dates'][0]}")
-    print(f"Last date: {db['dates'][-1]}")
-    print(f"Flights: {len(db['flights'])}")
-    print(f"Trains: {len(db['trains'])}")
-    print(f"Hotels: {len(db['hotels'])}")
-    print(f"Weather rows: {len(db['weather'])}")
-
-    print(
-        f"Flights sold out: {total_sold_out} "
-        f"of {len(db['flights'])} "
-        f"({100 * total_sold_out / len(db['flights']):.1f}%)"
-    )
+    validate()
