@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10243a">
+<title>YatraMitra — Your AI Travel Companion</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#10243a;--navy2:#183653;--blue:#2878d0;--sky:#eaf4ff;
+  --orange:#ff9f43;--orange2:#ffb15e;--ink:#182536;--muted:#687789;
+  --line:#e3eaf1;--bg:#f4f7fb;--white:#fff;--green:#16865b;
+  --greenbg:#e8f7ef;--red:#b83232;--redbg:#fff0ef;
+  --shadow:0 18px 48px rgba(18,45,72,.09);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "DM Sans",sans-serif}
+button,input,select{font:inherit}
+.topbar{background:rgba(13,33,54,.97);color:white;position:relative;overflow:hidden}
+.topbar:after{content:"";position:absolute;width:420px;height:420px;border:1px solid #ffffff12;border-radius:50%;right:-130px;top:-270px;box-shadow:0 0 0 45px #ffffff08,0 0 0 90px #ffffff05}
+.nav{max-width:1200px;margin:auto;padding:18px 26px;display:flex;align-items:center;justify-content:space-between;position:relative;z-index:1}
+.brand{display:flex;align-items:center;gap:11px;color:white;text-decoration:none}
+.brandmark{width:43px;height:43px;border-radius:14px;background:linear-gradient(145deg,#ffbd70,#ff8d35);display:grid;place-items:center;box-shadow:0 7px 18px #ff9f4340}
+.brandmark svg{width:27px;height:27px}
+.brandname{font:800 21px Manrope,sans-serif;letter-spacing:-.7px}
+.brandname span{color:#ffb15e}
+.navright{display:flex;align-items:center;gap:18px;color:#d4e1ef;font-size:13px}
+.navpill{border:1px solid #ffffff35;border-radius:999px;padding:7px 13px}
+.hero{max-width:1200px;margin:auto;padding:38px 26px 48px;position:relative;z-index:1}
+.eyebrow{color:#ffb15e;text-transform:uppercase;letter-spacing:2px;font-size:11px;font-weight:800}
+.hero h1{font:800 clamp(32px,5vw,52px)/1.1 Manrope,sans-serif;letter-spacing:-1.8px;max-width:700px;margin:12px 0}
+.hero h1 span{color:#ffb15e}
+.hero p{color:#c5d4e3;max-width:640px;margin:0;font-size:16px}
+.hero-meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.hero-meta span{border:1px solid #ffffff24;background:#ffffff0c;border-radius:999px;padding:7px 12px;color:#e0eaf3;font-size:12px}
+main{max-width:1200px;margin:-20px auto 0;padding:0 26px 50px;position:relative;z-index:2}
+.layout{display:grid;grid-template-columns:370px minmax(0,1fr);gap:22px;align-items:start}
+.card{background:white;border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:22px}
+.card h2{font:800 18px Manrope,sans-serif;letter-spacing:-.35px;margin:0;color:var(--navy)}
+.sub{font-size:12.5px;color:var(--muted);margin:5px 0 18px}
+.section-label{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:1.2px;color:#8290a0;margin:18px 0 8px}
+label{display:block;font-size:12px;font-weight:700;color:#526174;margin:12px 0 6px}
+select,input{width:100%;border:1px solid #dce4ed;background:#fbfcfe;border-radius:11px;padding:11px 12px;color:var(--ink);outline:none;transition:.2s}
+select:focus,input:focus{border-color:#6aa6e8;box-shadow:0 0 0 3px #2878d018;background:white}
+.fieldrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.inputicon{position:relative}
+.inputicon .mini{position:absolute;right:12px;top:11px;color:#8a98a8;pointer-events:none}
+.primary{border:0;background:linear-gradient(110deg,#2878d0,#185b9e);color:white;font-weight:800;border-radius:12px;padding:13px 16px;width:100%;margin-top:19px;cursor:pointer;box-shadow:0 9px 18px #2878d02a;transition:transform .2s,filter .2s}
+.primary:hover{filter:brightness(1.07);transform:translateY(-1px)}
+.primary:disabled{opacity:.6;cursor:wait;transform:none}
+.hint{font-size:11.5px;color:#8290a0;margin:10px 0 0}
+.modelbadge{display:inline-flex;align-items:center;gap:7px;background:#eaf4ff;color:#1e65a8;border-radius:999px;padding:7px 11px;font-size:11px;font-weight:800;margin-top:13px;max-width:100%;overflow-wrap:anywhere}
+.modelbadge.real{background:#fff2dc;color:#92520a}
+.dot{width:7px;height:7px;border-radius:50%;background:#2f9b70;display:inline-block}
+.photo-card{padding:0;overflow:hidden}
+.photo-head{padding:20px 22px 0;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.photo-head small{color:#8190a0;font-size:11px}
+.destination-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px 22px 22px}
+.destination{position:relative;height:210px;border-radius:15px;overflow:hidden;background:#dbe6f0}
+.destination img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s}
+.destination:hover img{transform:scale(1.045)}
+.destination:after{content:"";position:absolute;inset:30% 0 0;background:linear-gradient(transparent,rgba(5,19,32,.82))}
+.destlabel{position:absolute;z-index:1;left:14px;right:14px;bottom:13px;color:white}
+.destlabel small{display:block;font-size:10px;text-transform:uppercase;letter-spacing:1.3px;color:#e4edf6;font-weight:800}
+.destlabel strong{font:800 20px Manrope,sans-serif}
+.swapnote{position:absolute;z-index:2;top:12px;right:12px;background:#10243ac9;color:white;border-radius:999px;padding:5px 8px;font-size:10px}
+.workflow{margin-top:18px}
+.empty{padding:36px 18px;text-align:center;color:#8390a0}
+.emptyicon{width:54px;height:54px;margin:0 auto 12px;border-radius:18px;background:var(--sky);display:grid;place-items:center;color:#2878d0;font-size:25px}
+.steps{list-style:none;margin:0;padding:4px 0 0}
+.steps li{position:relative;padding:0 0 17px 43px;opacity:0;transform:translateY(7px);transition:.3s}
+.steps li.show{opacity:1;transform:none}
+.steps li:before{content:attr(data-n);position:absolute;left:0;top:0;width:27px;height:27px;border-radius:50%;background:var(--navy2);color:white;display:grid;place-items:center;font-size:12px;font-weight:800}
+.steps li:after{content:"";position:absolute;left:13px;top:29px;bottom:1px;width:2px;background:#e5ebf1}
+.steps li:last-child:after{display:none}
+.steps li.final:before{background:var(--orange);color:#35200a}
+.steps li.err:before{background:var(--red)}
+.tag{display:inline-block;width:65px;color:#8793a1;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.6px}
+.line{font-size:13px;margin:2px 0;overflow-wrap:anywhere}
+code{font:11.5px ui-monospace,Consolas,monospace;background:#f0f4f8;padding:2px 5px;border-radius:5px;overflow-wrap:anywhere}
+.stats{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.stat{background:#f0f4f8;border-radius:8px;padding:6px 9px;color:#6b7888;font-size:11px}
+.stat b{color:#23364a}
+.answer{font-size:15px;font-weight:700;margin:0 0 13px}
+.checks{display:grid;gap:7px;margin:0 0 16px;padding:0;list-style:none}
+.checks li{padding:9px 11px;border-radius:9px;font-size:12.5px}
+.checks li.yes{background:var(--greenbg);color:var(--green)}
+.checks li.no{background:var(--redbg);color:var(--red)}
+.gate{border-top:1px solid var(--line);padding-top:16px;margin-top:15px}
+.gate p{font-size:12.5px;color:#687789;margin:5px 0 12px}
+.btns{display:flex;gap:9px;flex-wrap:wrap}
+.btns button{border-radius:10px;padding:10px 13px;font-size:12px;font-weight:800;cursor:pointer}
+.ghost{background:white;border:1px solid #d9e1e9;color:#334b62}
+.approve{background:var(--green);color:white;border:1px solid var(--green)}
+.gatelog{list-style:none;padding:0;margin:12px 0 0}
+.gatelog li{padding:9px 11px;background:#f0f4f8;border-radius:9px;margin-top:6px;font-size:12px}
+.gatelog li.yes{background:var(--greenbg);color:var(--green)}
+.gatelog li.no{background:var(--redbg);color:var(--red)}
+.hidden{display:none!important}
+.note{background:#fff6e7;color:#80520e;border:1px solid #f7dfb4;border-radius:11px;padding:10px 13px;margin-bottom:14px;font-size:12px}
+.error{background:var(--redbg);color:var(--red);border-radius:10px;padding:10px 12px;font-size:12px;margin:12px 0}
+.footer{max-width:1200px;margin:auto;padding:0 26px 30px;color:#8793a1;font-size:11px}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid #ffffff70;border-top-color:white;border-radius:50%;animation:spin .8s linear infinite;vertical-align:-2px;margin-right:7px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.hero{padding-top:30px}.destination{height:230px}}
+@media(max-width:560px){.nav{padding:14px 17px}.navright{display:none}.hero{padding:28px 18px 42px}.hero p{font-size:14px}main{padding:0 14px 35px}.card{padding:18px}.destination-grid{padding:13px;gap:9px}.destination{height:160px}.destlabel strong{font-size:16px}.photo-head{padding:17px 16px 0}.fieldrow{gap:8px}.brandname{font-size:19px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Reference-inspired visual theme only: existing layout, fields and API logic remain unchanged. */
+:root{
+  --navy:#26394b;--navy2:#344b60;--blue:#344b60;--sky:#edf5f9;
+  --orange:#f4a36b;--orange2:#ffc18c;--ink:#17232d;--muted:#667783;
+  --line:#e5edf1;--bg:#eaf0f3;--white:#fff;--green:#16865b;
+  --greenbg:#e8f7ef;--red:#b83232;--redbg:#fff0ef;
+  --shadow:0 12px 34px rgba(18,38,53,.12);
+}
+body{
+  background:
+    radial-gradient(ellipse at 12% 18%,rgba(86,150,174,.35),transparent 34%),
+    radial-gradient(ellipse at 88% 72%,rgba(42,91,116,.32),transparent 35%),
+    linear-gradient(135deg,#182b39,#304a59 48%,#172b39);
+  min-height:100vh;
+  padding:22px 0 1px;
+}
+.topbar{
+  max-width:1348px;
+  margin:0 auto;
+  border-radius:27px 27px 0 0;
+  overflow:hidden;
+  background:
+    linear-gradient(115deg,rgba(218,237,244,.88),rgba(202,226,237,.83)),
+    url("https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=2000&q=85") center 44%/cover;
+  color:#17232d;
+}
+.topbar:before{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(180deg,rgba(236,247,250,.48),rgba(205,226,236,.22));
+  backdrop-filter:blur(3px);pointer-events:none;
+}
+.topbar:after{
+  width:520px;height:520px;right:-150px;top:-330px;
+  border-color:#fff8;box-shadow:0 0 0 55px #ffffff25,0 0 0 110px #ffffff16;
+}
+.nav{
+  max-width:none;padding:23px 5.2%;
+}
+.brand{color:#17232d}
+.brandmark{
+  width:42px;height:42px;border-radius:13px;
+  background:linear-gradient(145deg,#f8b77f,#e98e58);
+  box-shadow:0 6px 16px #9a694733;
+}
+.brandname{font-size:22px;color:#17232d}
+.brandname span{color:#405c70}
+.navright{color:#263b4a}
+.navpill{border:1px solid #31495b40;background:#ffffff55;color:#263b4a}
+.hero{
+  max-width:1000px;text-align:center;
+  padding:55px 26px 58px;
+}
+.eyebrow{color:#526e80}
+.hero h1{
+  max-width:900px;margin:12px auto 15px;
+  color:#15232d;font-size:clamp(36px,5.3vw,62px);
+  letter-spacing:-2.1px;
+}
+.hero h1 span{color:#405f73}
+.hero p{color:#263d4c;max-width:690px;margin:0 auto;font-size:17px}
+.hero-meta{justify-content:center;margin-top:23px}
+.hero-meta span{
+  border:1px solid #ffffff9c;background:#ffffff70;
+  color:#263d4c;backdrop-filter:blur(8px);
+}
+main{
+  max-width:1348px;margin:0 auto;
+  padding:0 5.2% 48px;
+  background:rgba(247,251,252,.96);
+  border-radius:0 0 27px 27px;
+  box-shadow:0 24px 65px rgba(0,0,0,.22);
+}
+.layout{padding-top:26px;gap:22px}
+.card{
+  border:1px solid #e2e9ed;border-radius:21px;
+  box-shadow:0 9px 28px rgba(35,61,77,.08);
+}
+.card h2{color:#1c2d39}
+.primary{
+  background:#344b60;
+  box-shadow:0 7px 16px #344b6026;
+}
+.primary:hover{background:#263d51}
+.modelbadge{background:#eaf2f5;color:#3b5c70}
+.photo-card{background:#fff}
+.destination{border-radius:16px}
+.destination:after{background:linear-gradient(transparent,rgba(9,25,36,.78))}
+.swapnote{background:#263d51d9}
+.emptyicon{background:#edf4f7;color:#405f73}
+.steps li:before{background:#344b60}
+.steps li.final:before{background:#f2ae78;color:#382719}
+.footer{color:#d3e0e5;padding-top:16px}
+.note{background:#fff7ed;border-color:#f2dfcb;color:#80552d}
+input:focus,select:focus{border-color:#789aaa;box-shadow:0 0 0 3px #789aaa22}
+@media(max-width:900px){
+  body{padding:12px 0 1px}
+  .topbar{margin:0 12px;border-radius:22px 22px 0 0}
+  main{margin:0 12px;border-radius:0 0 22px 22px;padding-left:20px;padding-right:20px}
+  .hero{padding-top:42px}
+}
+@media(max-width:560px){
+  body{padding-top:8px}
+  .topbar{margin:0 8px;border-radius:18px 18px 0 0}
+  main{margin:0 8px;border-radius:0 0 18px 18px;padding-left:14px;padding-right:14px}
+  .hero{padding:30px 18px 38px}
+  .hero h1{letter-spacing:-1.2px}
+}
+
+</style>
+</head>
+<body>
+<header class="topbar">
+  <nav class="nav">
+    <a class="brand" href="/" aria-label="YatraMitra home">
+      <span class="brandmark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none"><path d="M5 22.5 25.8 7.2c1.1-.8 2.5.4 1.8 1.6L16.7 27c-.7 1.2-2.5.8-2.7-.6l-.8-6.1-6.8 4c-1.2.7-2.5-.7-1.4-1.8Z" fill="#10243a"/><path d="m13.2 20.3 5.1-3.8" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/></svg>
+      </span>
+      <span class="brandname">Yatra<span>Mitra</span></span>
+    </a>
+    <div class="navright"><span>AI-powered trip planning</span><span class="navpill">✦ Travel smarter</span></div>
+  </nav>
+  <section class="hero">
+    <div class="eyebrow">Your journey, thoughtfully planned</div>
+    <h1>Explore more.<br><span>Worry less.</span></h1>
+    <p>Your AI travel companion finds options within your budget, explains every step and waits for your approval before booking.</p>
+    <div class="hero-meta"><span>✦ AI trip planner</span><span>✓ Budget checks</span><span>♧ Human-approved booking</span></div>
+  </section>
+</header>
+
+<main>
+  <div class="layout">
+    <section>
+      <div class="card">
+        <h2>Plan your getaway</h2>
+        <p class="sub">Tell us a little about the trip you're dreaming of.</p>
+        <form id="form">
+          <div class="section-label">Your route</div>
+          <div class="fieldrow">
+            <div><label for="origin">From</label><select id="origin"></select></div>
+            <div><label for="destination">To</label><select id="destination"></select></div>
+          </div>
+          <div class="section-label">Trip details</div>
+          <label for="date">Travel date</label><select id="date"></select>
+          <div class="fieldrow">
+            <div><label for="nights">Nights</label><input id="nights" type="number" min="1" max="7" value="3" required></div>
+            <div><label for="travellers">Travellers</label><input id="travellers" type="number" min="1" max="6" value="2" required></div>
+          </div>
+          <label for="budget">Total budget (₹)</label><input id="budget" type="number" min="1000" max="500000" step="500" value="20000" required>
+          <div id="codebox" class="hidden"><label for="code">Access code</label><input id="code" type="password" autocomplete="off"></div>
+          <button id="go" class="primary" type="submit">✦ &nbsp;Plan my trip</button>
+          <p class="hint">Tip: try ₹5,000 to see how the agent handles a budget that may be too low.</p>
+        </form>
+        <div id="badge" class="modelbadge"><span class="dot"></span> Model: loading…</div>
+      </div>
+    </section>
+
+    <section>
+      <div class="card photo-card">
+        <div class="photo-head"><div><h2>Your route at a glance</h2><p class="sub" style="margin:4px 0 0">A little inspiration for both ends of your journey.</p></div><small>LIVE PREVIEW</small></div>
+        <div class="destination-grid">
+          <div class="destination"><img id="originPhoto" alt="Origin city travel photograph" loading="lazy"><span class="swapnote">DEPARTURE</span><div class="destlabel"><small>Starting from</small><strong id="originName">Delhi</strong></div></div>
+          <div class="destination"><img id="destinationPhoto" alt="Destination city travel photograph" loading="lazy"><span class="swapnote">DESTINATION</span><div class="destlabel"><small>Discover</small><strong id="destinationName">Jaipur</strong></div></div>
+        </div>
+      </div>
+
+      <div id="note" class="note hidden"></div>
+      <div class="card workflow">
+        <h2>Your AI travel assistant</h2>
+        <p class="sub">Follow the agent as it thinks, uses tools and checks its recommendation.</p>
+        <div id="empty" class="empty"><div class="emptyicon">✈</div><b>Your next adventure starts here.</b><br>Enter your route and press Plan my trip. The agent's steps will appear here.</div>
+        <div id="error" class="error hidden"></div>
+        <p id="request" class="sub hidden"></p>
+        <ol id="steps" class="steps"></ol>
+        <div id="stats" class="stats"></div>
+      </div>
+
+      <div id="result" class="card workflow hidden">
+        <h2>Your plan, checked by code</h2>
+        <p id="answer" class="answer"></p>
+        <ul id="checks" class="checks"></ul>
+        <div id="gate" class="gate hidden">
+          <b>Ready for your approval?</b>
+          <p>The AI can recommend a trip, but a booking is attempted only after you explicitly approve it.</p>
+          <div class="btns"><button id="noapprove" class="ghost" type="button">Test without approval</button><button id="approve" class="approve" type="button">✓ Approve and book</button></div>
+          <ul id="gatelog" class="gatelog"></ul>
+        </div>
+        <p id="nobook" class="hint hidden"></p>
+      </div>
+    </section>
+  </div>
+</main>
+<footer class="footer">YatraMitra is a fictional travel-agent demonstration. Flights, trains, hotels and prices are synthetic; no real-world booking is made. Destination photos are illustrative.</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const rs = n => "₹" + Number(n).toLocaleString("en-IN");
+let planId = null;
+
+// Curated destination photo previews. Images update when either city selection changes.
+const cityPhotos = {
+  "Bengaluru":"https://images.unsplash.com/photo-1596176530529-78163a4f7af2?auto=format&fit=crop&w=1000&q=85",
+  "Chennai":"https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=1000&q=85",
+  "Delhi":"https://images.unsplash.com/photo-1587474260584-136574528ed5?auto=format&fit=crop&w=1000&q=85",
+  "Goa":"https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=1000&q=85",
+  "Jaipur":"https://images.unsplash.com/photo-1599661046827-dacff0c0f09a?auto=format&fit=crop&w=1000&q=85",
+  "Kochi":"https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?auto=format&fit=crop&w=1000&q=85",
+  "Kolkata":"https://images.unsplash.com/photo-1558431382-27e303142255?auto=format&fit=crop&w=1000&q=85",
+  "Mumbai":"https://images.unsplash.com/photo-1570168007204-dfb528c6958f?auto=format&fit=crop&w=1000&q=85",
+  "Pune":"https://images.unsplash.com/photo-1570168007204-dfb528c6958f?auto=format&fit=crop&w=1000&q=85"
+};
+const fallbackPhoto = "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1000&q=85";
+function updateCityPhotos(){
+  const from = $("origin").value || "Delhi";
+  const to = $("destination").value || "Jaipur";
+  $("originName").textContent = from;
+  $("destinationName").textContent = to;
+  $("originPhoto").src = cityPhotos[from] || fallbackPhoto;
+  $("destinationPhoto").src = cityPhotos[to] || fallbackPhoto;
+}
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+function headers() { const h = {"Content-Type":"application/json"}; if ($("code").value) h["X-Access-Code"] = $("code").value; return h; }
+async function call(path, body) {
+  const r = await fetch(path, {method:"POST",headers:headers(),body:JSON.stringify(body)});
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : "The request was not accepted (" + r.status + "). Check the form values.");
+  return data;
+}
+async function start() {
+  try {
+    const info = await (await fetch("/api/info")).json();
+    $("badge").innerHTML = '<span class="dot"></span>';
+    $("badge").append(" Model: " + info.model);
+    if (info.real_model) $("badge").classList.add("real");
+    if (info.note) { $("note").textContent = info.note; $("note").classList.remove("hidden"); }
+    if (info.needs_access_code) $("codebox").classList.remove("hidden");
+    for (const id of ["origin","destination"]) for (const c of info.cities) $(id).append(new Option(c,c));
+    for (const d of info.dates) $("date").append(new Option(d,d));
+    $("origin").value = info.cities.includes("Delhi") ? "Delhi" : info.cities[0];
+    $("destination").value = info.cities.includes("Jaipur") ? "Jaipur" : info.cities[1];
+    $("date").value = info.dates[2];
+    updateCityPhotos();
+  } catch(e) {
+    $("error").textContent = "Could not load travel options: " + e.message;
+    $("error").classList.remove("hidden");
+  }
+}
+$("origin").addEventListener("change",updateCityPhotos);
+$("destination").addEventListener("change",updateCityPhotos);
+
+function line(tag,node,cls){const d=el("div","line"+(cls?" "+cls:""));d.append(el("span","tag",tag),node);return d;}
+function obsText(o){if(o&&typeof o==="object"&&"rows"in o)return o.rows+" result"+(o.rows===1?"":"s")+(o.rows?", for example "+JSON.stringify(o.first[0]):" (nothing available)");return typeof o==="string"?o:JSON.stringify(o);}
+function stepItem(s){const li=el("li",s.tool?(s.ok?"":"err"):"final");li.dataset.n=s.step;if(s.thought)li.append(line("think",el("span","",s.thought)));if(s.tool){li.append(line("act",el("code","",s.tool+"("+JSON.stringify(s.args)+")")));li.append(line(s.ok?"observe":"error",el("code","",obsText(s.observation)),s.ok?"obs":"obs bad"));}else li.append(line("stop",el("span","","The agent hands in its final answer.")));return li;}
+
+$("form").addEventListener("submit",async ev=>{
+  ev.preventDefault();
+  const go=$("go");go.disabled=true;go.innerHTML='<span class="spin"></span>Planning your journey…';
+  for(const id of ["steps","stats","checks","gatelog"])$(id).replaceChildren();
+  for(const id of ["error","result","gate","nobook","request"])$(id).classList.add("hidden");
+  $("empty").classList.add("hidden");$("approve").textContent="✓ Approve and book";
+  try{
+    const p=await call("/api/plan",{origin:$("origin").value,destination:$("destination").value,date:$("date").value,nights:+$("nights").value,travellers:+$("travellers").value,budget:+$("budget").value});
+    planId=p.plan_id;
+    $("request").textContent="Request sent to the agent: “"+p.request+"”";$("request").classList.remove("hidden");
+    const items=p.steps.map(stepItem);$("steps").append(...items);
+    for(const li of items){await new Promise(r=>setTimeout(r,330));li.classList.add("show");}
+    for(const [k,v] of [["model calls",p.model_calls],["tool calls",p.tool_calls],["tool errors",p.tool_errors],["characters sent at each step",p.chars_sent.join(", ")]]){const s=el("span","stat");s.append(k+": ",el("b","",String(v)));$("stats").append(s);}
+    $("answer").textContent=p.final.text;
+    if(p.checks){const c=p.checks;for(const [ok,yes,no] of [[c.grounded,"Every id and price came from a tool result","Not grounded: "+c.problems.join("; ")],[c.arithmetic,"The total adds up (checked in code, not by the model)","The total does not add up"],[c.within_budget,"Within the budget","Over the budget"]])$("checks").append(el("li",ok?"yes":"no",(ok?"✓ ":"✕ ")+(ok?yes:no)));}
+    if(p.bookable)$("gate").classList.remove("hidden");
+    else{$("nobook").textContent=p.checks?"NOT BOOKED: the plan did not pass every check, so there is nothing to approve.":"No plan was made, so there is nothing to check or book.";$("nobook").classList.remove("hidden");}
+    $("result").classList.remove("hidden");
+  }catch(e){$("error").textContent=e.message;$("error").classList.remove("hidden");}
+  go.disabled=false;go.textContent="✦  Plan my trip";
+});
+async function book(approve){
+  try{
+    const b=await call("/api/book",{plan_id:planId,approve});
+    let message,cls;
+    if(!b.booked){message="Refused by the tool layer: "+b.message+". Bookings on record: "+b.bookings_on_record+".";cls="no";}
+    else if(b.duplicate_request){message="Same request again: still booking "+b.booking_id+". Bookings on record: "+b.bookings_on_record+".";cls="";}
+    else{message="Booked: "+b.booking_id+", "+b.hotel+", "+b.nights+" nights, "+rs(b.total_rs)+". Bookings on record: "+b.bookings_on_record+".";cls="yes";$("approve").textContent="Click approve again (double-click test)";}
+    $("gatelog").append(el("li",cls,message));
+  }catch(e){$("gatelog").append(el("li","no",e.message));}
+}
+$("approve").addEventListener("click",()=>book(true));
+$("noapprove").addEventListener("click",()=>book(false));
+start();
+</script>
+</body>
+</html>
